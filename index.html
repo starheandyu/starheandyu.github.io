@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星河的歌单</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@100;300;400;700&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    background: #0a0a0f;
+    font-family: 'Noto Sans SC', sans-serif;
+    color: #fff;
+    overflow-x: hidden;
+  }
+  canvas#bg {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%; z-index: 0; pointer-events: none;
+  }
+  .container {
+    position: relative; z-index: 1;
+    max-width: 480px; margin: 0 auto;
+    padding: 3rem 1.5rem 9rem;
+  }
+  .header { text-align: center; margin-bottom: 2.5rem; }
+  .header h1 {
+    font-size: 1.6rem; font-weight: 100;
+    letter-spacing: 0.5em; text-indent: 0.5em;
+    background: linear-gradient(135deg, #fff 0%, #7eb8da 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; margin-bottom: 0.5rem;
+  }
+  .header p { font-size: 0.75rem; color: rgba(255,255,255,0.3); letter-spacing: 0.2em; }
+  .song-list { list-style: none; }
+  .song-item {
+    display: flex; align-items: center;
+    padding: 1rem 1.2rem; margin-bottom: 0.5rem;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.04);
+    cursor: pointer; transition: all 0.3s ease;
+  }
+  .song-item:hover { background: rgba(255,255,255,0.06); border-color: rgba(126,184,218,0.15); }
+  .song-item.active { background: rgba(126,184,218,0.08); border-color: rgba(126,184,218,0.2); }
+  .song-index { font-size: 0.8rem; font-weight: 300; color: rgba(255,255,255,0.2); width: 2rem; text-align: center; flex-shrink: 0; }
+  .song-item.active .song-index { color: #7eb8da; }
+  .song-info { flex: 1; margin-left: 0.5rem; }
+  .song-name { font-size: 0.95rem; font-weight: 400; color: rgba(255,255,255,0.8); margin-bottom: 0.2rem; }
+  .song-item.active .song-name { color: #b8d8e8; }
+  .song-artist { font-size: 0.7rem; color: rgba(255,255,255,0.25); }
+  .visualizer { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 16px; margin-left: 0.8rem; flex-shrink: 0; }
+  .visualizer .bar { width: 2px; background: #7eb8da; border-radius: 1px; height: 4px; transition: height 0.15s ease; }
+  .song-item.active .visualizer .bar { animation: vbar 0.6s ease-in-out infinite alternate; }
+  .visualizer .bar:nth-child(1) { animation-delay: 0s; }
+  .visualizer .bar:nth-child(2) { animation-delay: 0.15s; }
+  .visualizer .bar:nth-child(3) { animation-delay: 0.3s; }
+  .visualizer .bar:nth-child(4) { animation-delay: 0.1s; }
+  @keyframes vbar { 0% { height: 3px; } 100% { height: 14px; } }
+  .empty-visualizer .bar { height: 3px !important; animation: none !important; }
+  .player {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+    background: linear-gradient(180deg, rgba(10,10,15,0) 0%, rgba(10,10,15,0.95) 30%, #0a0a0f 100%);
+    padding: 0 1.5rem 1.5rem;
+  }
+  .player-inner { max-width: 480px; margin: 0 auto; }
+  .progress-bar { width: 100%; height: 3px; background: rgba(255,255,255,0.08); border-radius: 2px; margin-bottom: 1rem; cursor: pointer; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #7eb8da, #b8d8e8); border-radius: 2px; width: 0%; transition: width 0.1s linear; }
+  .progress-time { display: flex; justify-content: space-between; font-size: 0.65rem; color: rgba(255,255,255,0.25); margin-top: 0.3rem; }
+  .player-song { text-align: center; margin-bottom: 0.8rem; }
+  .player-song .name { font-size: 0.9rem; font-weight: 400; color: rgba(255,255,255,0.7); }
+  .player-song .artist { font-size: 0.7rem; color: rgba(255,255,255,0.25); margin-top: 0.15rem; }
+  .controls { display: flex; align-items: center; justify-content: center; gap: 2.5rem; }
+  .ctrl-btn { background: none; border: none; color: rgba(255,255,255,0.5); font-size: 1.4rem; cursor: pointer; transition: color 0.2s; padding: 0.3rem; }
+  .ctrl-btn:hover { color: #7eb8da; }
+  .ctrl-btn.play { width: 50px; height: 50px; border-radius: 50%; border: 1.5px solid rgba(126,184,218,0.4); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; color: #7eb8da; }
+  .ctrl-btn.play:hover { background: rgba(126,184,218,0.1); border-color: rgba(126,184,218,0.6); }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="container">
+  <div class="header">
+    <h1>星河的歌单</h1>
+    <p>7 SONGS</p>
+  </div>
+  <ul class="song-list" id="songList"></ul>
+</div>
+<div class="player">
+  <div class="player-inner">
+    <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-time"><span id="currentTime">0:00</span><span id="totalTime">0:00</span></div>
+    <div class="player-song"><div class="name" id="playerName">选择一首歌</div><div class="artist" id="playerArtist"></div></div>
+    <div class="controls">
+      <button class="ctrl-btn" id="prevBtn">⏮</button>
+      <button class="ctrl-btn play" id="playBtn">▶</button>
+      <button class="ctrl-btn" id="nextBtn">⏭</button>
+    </div>
+  </div>
+</div>
+<script>
+const songs=[
+  {name:'雨爱',artist:'杨丞琳',file:'music/雨爱.mp3'},
+  {name:'红色高跟鞋',artist:'蔡健雅',file:'music/红色高跟鞋.mp3'},
+  {name:'别似好吗',artist:'未知',file:'music/别似好吗.mp3'},
+  {name:'人生逃避号',artist:'未知',file:'music/人生逃避号.mp3'},
+  {name:'在云端',artist:'未知',file:'music/在云端.mp3'},
+  {name:'来临狗',artist:'未知',file:'music/来临狗.mp3'},
+  {name:'水星记',artist:'郭顶',file:'music/水星记.mp3'}
+];
+const audio=new Audio();let currentIndex=-1,isPlaying=false;
+const songList=document.getElementById('songList'),playBtn=document.getElementById('playBtn'),
+prevBtn=document.getElementById('prevBtn'),nextBtn=document.getElementById('nextBtn'),
+progressBar=document.getElementById('progressBar'),progressFill=document.getElementById('progressFill'),
+currentTimeEl=document.getElementById('currentTime'),totalTimeEl=document.getElementById('totalTime'),
+playerName=document.getElementById('playerName'),playerArtist=document.getElementById('playerArtist');
+function formatTime(s){if(isNaN(s))return'0:00';const m=Math.floor(s/60),sec=Math.floor(s%60);return m+':'+(sec<10?'0':'')+sec;}
+songs.forEach((song,i)=>{const li=document.createElement('li');li.className='song-item';
+li.innerHTML='<span class="song-index">'+(i+1)+'</span><div class="song-info"><div class="song-name">'+song.name+'</div><div class="song-artist">'+song.artist+'</div></div><div class="visualizer empty-visualizer"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>';
+li.addEventListener('click',()=>playSong(i));songList.appendChild(li);});
+function playSong(index){currentIndex=index;const song=songs[index];audio.src=song.file;audio.play();isPlaying=true;playBtn.textContent='⏸';
+playerName.textContent=song.name;playerArtist.textContent=song.artist;
+document.querySelectorAll('.song-item').forEach((item,i)=>{item.classList.toggle('active',i===index);const viz=item.querySelector('.visualizer');if(i===index)viz.classList.remove('empty-visualizer');else viz.classList.add('empty-visualizer');});}
+playBtn.addEventListener('click',()=>{if(currentIndex===-1){playSong(0);return;}if(isPlaying){audio.pause();isPlaying=false;playBtn.textContent='▶';}else{audio.play();isPlaying=true;playBtn.textContent='⏸';}});
+prevBtn.addEventListener('click',()=>{if(!songs.length)return;playSong(currentIndex<=0?songs.length-1:currentIndex-1);});
+nextBtn.addEventListener('click',()=>{if(!songs.length)return;playSong(currentIndex>=songs.length-1?0:currentIndex+1);});
+audio.addEventListener('timeupdate',()=>{if(audio.duration){progressFill.style.width=(audio.currentTime/audio.duration)*100+'%';currentTimeEl.textContent=formatTime(audio.currentTime);totalTimeEl.textContent=formatTime(audio.duration);}});
+audio.addEventListener('ended',()=>{playSong(currentIndex>=songs.length-1?0:currentIndex+1);});
+progressBar.addEventListener('click',e=>{if(audio.duration){const r=progressBar.getBoundingClientRect();audio.currentTime=((e.clientX-r.left)/r.width)*audio.duration;}});
+const canvas=document.getElementById('bg'),ctx=canvas.getContext('2d');
+function resize(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}resize();window.addEventListener('resize',resize);
+class Star{constructor(){this.reset();}reset(){this.x=Math.random()*canvas.width;this.y=Math.random()*canvas.height;this.size=Math.random()*1.2+0.3;this.speed=Math.random()*0.2+0.03;this.opacity=Math.random()*0.5+0.1;this.flickerSpeed=Math.random()*0.015+0.005;this.flickerOffset=Math.random()*Math.PI*2;}
+update(t){this.y-=this.speed;if(this.y<-5){this.y=canvas.height+5;this.x=Math.random()*canvas.width;}this.currentOpacity=this.opacity*(0.6+0.4*Math.sin(t*this.flickerSpeed+this.flickerOffset));}
+draw(){ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fillStyle='rgba(180,210,235,'+this.currentOpacity+')';ctx.fill();}}
+const stars=Array.from({length:80},()=>new Star());let t=0;
+function animate(){t++;ctx.clearRect(0,0,canvas.width,canvas.height);stars.forEach(s=>{s.update(t);s.draw();});requestAnimationFrame(animate);}animate();
+</script>
+</body>
+</html>
